@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Neon Harbor Nights — 3D Night Street-Circuit Racer</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05070f; font-family: "Segoe UI", Verdana, sans-serif; }
+  #scene { position: fixed; inset: 0; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #eaf6ff; text-shadow: 0 0 8px rgba(0,229,255,.7); }
+  .panel { position: absolute; background: rgba(4, 10, 24, 0.62); border: 1px solid rgba(0,229,255,.45); border-radius: 10px; padding: 8px 12px; }
+  #lapBox { top: 14px; left: 14px; font-size: 15px; line-height: 1.35; }
+  #lapBox b { color: #00e5ff; font-size: 22px; }
+  #posBox { top: 14px; right: 14px; text-align: right; font-size: 15px; }
+  #posBox b { color: #ff2d95; font-size: 30px; }
+  #speedBox { bottom: 16px; right: 16px; text-align: right; }
+  #speedBox b { color: #ffffff; font-size: 46px; line-height: 1; text-shadow: 0 0 14px #00e5ff; }
+  #speedBox .unit { font-size: 13px; color: #9beaff; }
+  #gearBox { font-size: 18px; color: #ffd166; }
+  #timeBox { bottom: 16px; left: 14px; font-size: 14px; line-height: 1.5; }
+  #timeBox b { color: #ffd166; }
+  #boostWrap { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; width: 260px; }
+  #boostLabel { text-align: center; font-size: 12px; letter-spacing: 3px; color: #9beaff; }
+  #boostBarOuter { height: 10px; border: 1px solid rgba(0,229,255,.6); border-radius: 6px; background: rgba(4,10,24,.6); overflow: hidden; }
+  #boostBar { height: 100%; width: 0%; background: linear-gradient(90deg, #00e5ff, #ff2d95); }
+  #minimap { position: absolute; top: 108px; right: 14px; border: 1px solid rgba(0,229,255,.45); border-radius: 10px; background: rgba(4,10,24,.62); }
+  #centerMsg { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-size: 84px; font-weight: 800; color: #fff; text-shadow: 0 0 26px #ff2d95, 0 0 60px #00e5ff; letter-spacing: 4px; }
+  #subMsg { position: absolute; left: 50%; top: 46%; transform: translateX(-50%); font-size: 20px; color: #ffd166; letter-spacing: 2px; }
+  #menu, #results { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(5,10,28,.55) 0%, rgba(2,4,12,.88) 100%); color: #eaf6ff; pointer-events: auto; text-align: center; }
+  #menu h1 { margin: 0; font-size: 52px; letter-spacing: 6px; color: #fff; text-shadow: 0 0 18px #00e5ff, 0 0 46px #ff2d95; }
+  #menu h2 { margin: 6px 0 18px; font-size: 17px; letter-spacing: 5px; color: #ffd166; font-weight: 600; }
+  #menu p { margin: 4px 0; font-size: 15px; color: #bfe9ff; max-width: 640px; line-height: 1.55; }
+  #menu .keys { color: #9beaff; font-size: 14px; margin-top: 10px; }
+  .bigBtn { margin-top: 22px; pointer-events: auto; cursor: pointer; font-size: 20px; font-weight: 700; letter-spacing: 3px; color: #04121c; background: linear-gradient(90deg, #00e5ff, #7df9ff); border: none; border-radius: 12px; padding: 14px 42px; box-shadow: 0 0 24px rgba(0,229,255,.8); }
+  .bigBtn:hover { filter: brightness(1.12); }
+  #results h1 { font-size: 44px; color: #ffd166; text-shadow: 0 0 20px #ff2d95; margin: 0 0 10px; }
+  #results table { border-collapse: collapse; font-size: 17px; margin: 8px 0; }
+  #results td { padding: 6px 18px; border-bottom: 1px solid rgba(155,234,255,.25); text-align: left; }
+  #results td:last-child { text-align: right; color: #ffd166; }
+  #pauseTag { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); font-size: 15px; letter-spacing: 4px; color: #ffd166; display: none; }
+  .hidden { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div class="panel" id="lapBox">LAP <b id="lapNow">1</b>/3<br><span id="lapNote">NEON HARBOR GP</span></div>
+  <div class="panel" id="posBox">POSITION<br><b id="posNow">P4</b></div>
+  <canvas id="minimap" width="180" height="150"></canvas>
+  <div class="panel" id="speedBox"><b id="speedNow">0</b> <span class="unit">km/h</span><br><span id="gearBox">GEAR 1 &nbsp;·&nbsp; <span id="driftTag"></span></span></div>
+  <div class="panel" id="timeBox">TIME <b id="timeNow">0:00.00</b><br>BEST LAP <b id="bestNow">--:--.--</b><br>LAST LAP <b id="lastNow">--:--.--</b></div>
+  <div id="boostWrap"><div id="boostLabel">BOOST</div><div id="boostBarOuter"><div id="boostBar"></div></div></div>
+  <div id="centerMsg" class="hidden"></div>
+  <div id="subMsg" class="hidden"></div>
+  <div id="pauseTag">PAUSED — press P to resume</div>
+</div>
+<div id="menu">
+  <h1>NEON HARBOR NIGHTS</h1>
+  <h2>3D NIGHT STREET-CIRCUIT RACER &middot; 3 LAPS &middot; 4 CARS</h2>
+  <p>Race the wet neon streets of Harbor Pier 7 under a sweeping lighthouse beam. Brake early for the hairpin, ride the glowing boost pads, drift the rain-slick corners — and beat three rivals to the checkered gantry.</p>
+  <p class="keys">DRIVE &nbsp; W / &uarr; accelerate &nbsp;·&nbsp; S / &darr; brake &nbsp;·&nbsp; A D / &larr; &rarr; steer &nbsp;·&nbsp; SPACE boost &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart &nbsp;·&nbsp; M mute</p>
+  <p class="keys">Click START RACE, or press ENTER. Mouse works on every menu button.</p>
+  <button class="bigBtn" id="startBtn">START RACE</button>
+</div>
+<div id="results" class="hidden">
+  <h1 id="resultTitle">FINISH!</h1>
+  <p id="resultLine">You crossed the line under the harbor lights.</p>
+  <table>
+    <tr><td>Final position</td><td id="resPos">P4</td></tr>
+    <tr><td>Total time</td><td id="resTime">--:--.--</td></tr>
+    <tr><td>Best lap</td><td id="resBest">--:--.--</td></tr>
+    <tr><td>Top speed</td><td id="resTop">0 km/h</td></tr>
+  </table>
+  <button class="bigBtn" id="againBtn">RACE AGAIN</button>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
